@@ -56,3 +56,4 @@ fixed_in	cve	commit	reason	subject
 5.15.222	CVE-2026-89560	39fc16597715125529df8f94e016fb00836ee3c1	CONFLICT	landlock: Require LANDLOCK_ACCESS_FS_MAKE_REG for whiteout creation
 5.15.224	CVE-2022-49622	453a67af8bd77463b33cb0336dd7f2341e332d29	CONFLICT	netfilter: nf_tables: avoid skb access on nf_stolen
 5.15.224	CVE-2026-99213	5f2ab77028602a22f0cc33cac063a313787cbeae	CONFLICT	vsock: treat TCP_CLOSING as once-established
+N/A	CVE-2026-98232	3d676e458fe0c566f5a62753dc696b6a862fc412	NOT_AFFECTED (scsi_cdl_enable() introduced in 6.5)	scsi: core: Validate MODE SENSE lengths in scsi_cdl_enable()

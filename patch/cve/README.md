@@ -17,7 +17,7 @@
   - 第二批 338 个（316 个直接应用，8 个适配 5.15.0 API，14 个手工移植）；
   - 第三批 29 个（25 个借助上下文模糊匹配应用，3 个适配 5.15.0 API，1 个手工移植）；另有 1 个确认 5.15.0 本已修复。
   - 第四批 26 个（17 个手工移植，9 个借助上下文模糊匹配应用）；另有 1 个确认 5.15.0 本已修复。
-- 尚未合入：57 个（见 `CONFLICTS.tsv`，多为依赖前置重构或目标功能在本内核配置中未启用）。
+- 尚未合入：58 个（见 `CONFLICTS.tsv`，多为依赖前置重构或目标功能在本内核配置中未启用；其中 2 个经核实在 5.15.0 中不受影响）。
 
 补丁来源：`https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git`（`linux-5.15.y`）。
 
@@ -60,6 +60,15 @@
 ### 第四批（26 个）
 
 在第三批基础上继续移植剩余可安全落地的冲突项，重点覆盖 ext4/f2fs、mm（swap/khugepaged/hugetlb）、BPF、netfilter、packet socket 与 procfs。详见 `MANIFEST.tsv` 中 `status=MANUAL` / `APPLIED_FUZZ` 的第四批记录。
+
+### 不适用（NOT_AFFECTED）
+
+以下 CVE 已逐条核对，5.15.0 基线中不存在对应代码，无需合入补丁，仅记录于 `CONFLICTS.tsv`：
+
+| CVE | 说明 |
+| --- | --- |
+| CVE-2024-38612 | 5.15.0 已无条件调用 `genl_unregister_family()`，不受影响 |
+| CVE-2026-98232 | `scsi_cdl_enable()` 由 `1b22cfb14142` 在 6.5 引入（CDL 支持），5.15.0 无此函数；该修复仅回移至 6.6.158 / 6.12.112 / 6.18.54 / 7.2.8 及之后版本 |
 
 `MANIFEST.tsv` 为完整清单，`status` 取值：
 
@@ -125,6 +134,6 @@
 | 5.15.148 | CVE-2024-1085 | `c9ed30eea4f7` | netfilter: nf_tables: check if catch-all set element is active in next generation |
 | 5.15.149 | CVE-2024-1086 | `960cf4f81253` | netfilter: nf_tables: reject QUEUE/DROP verdict parameters |
 
-> 说明：本仓库基于 5.15.0，仍有 57 个已确认的 LPE CVE 未覆盖（见 `CONFLICTS.tsv`），
-> 这些补丁大多依赖 5.15.y 后续版本中的前置重构，或目标功能在本内核配置中未启用。
+> 说明：本仓库基于 5.15.0，仍有 56 个已确认的 LPE CVE 未覆盖（见 `CONFLICTS.tsv`），
+> 另有 2 个经核实不受影响；这些补丁大多依赖 5.15.y 后续版本中的前置重构，或目标功能在本内核配置中未启用。
 > 完整覆盖建议升级到最新的 5.15.y 稳定版本，或按 `MANIFEST.tsv` 的方式继续分批回合。
