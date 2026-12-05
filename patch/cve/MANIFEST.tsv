@@ -442,3 +442,4 @@ fixed_in	cve	commit	status	subject
 5.15.203	CVE-2026-43060	3da0b946835f33bf36b459ead764c61a761e689b	APPLIED_FUZZ	netfilter: nft_ct: drop pending enqueued packets on removal
 5.15.218	CVE-2026-74668	2a73b2c37ee3060a880b53cd24783d93fc7be5f8	APPLIED_FUZZ	packet: use consistent hard_header_len in TX_RING send path
 5.15.212	CVE-2026-64375	65bf0d2b6e914f1448d6a2fde193dcf60936a651	APPLIED_FUZZ	proc: protect ptrace_may_access() with exec_update_lock (FD links)
+5.15.226	CVE-2026-139281	150100520016209a46a0419edc41d1c94ebc7f66	APPLIED	netfilter: nf_conntrack: avoid truncating IPv6 nexthdr offset
