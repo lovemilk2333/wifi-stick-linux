@@ -1,0 +1,26 @@
+diff --git a/net/bluetooth/6lowpan.c b/net/bluetooth/6lowpan.c
+index fd164a248..d9fce00d7 100644
+--- a/net/bluetooth/6lowpan.c
++++ b/net/bluetooth/6lowpan.c
+@@ -262,15 +262,18 @@ static int recv_pkt(struct sk_buff *skb, struct net_device *dev,
+ 	if (!netif_running(dev))
+ 		goto drop;
+ 
+-	if (dev->type != ARPHRD_6LOWPAN || !skb->len)
++	if (dev->type != ARPHRD_6LOWPAN)
+ 		goto drop;
+ 
+-	skb_reset_network_header(skb);
+-
+ 	skb = skb_share_check(skb, GFP_ATOMIC);
+ 	if (!skb)
+ 		goto drop;
+ 
++	if (!pskb_may_pull(skb, 1))
++		goto drop;
++
++	skb_reset_network_header(skb);
++
+ 	/* check that it's our buffer */
+ 	if (lowpan_is_ipv6(*skb_network_header(skb))) {
+ 		/* Pull off the 1-byte of 6lowpan header. */

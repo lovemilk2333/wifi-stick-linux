@@ -1,0 +1,29 @@
+diff --git a/drivers/tty/serial/8250/8250_core.c b/drivers/tty/serial/8250/8250_core.c
+index 1ce193dae..ef779a88b 100644
+--- a/drivers/tty/serial/8250/8250_core.c
++++ b/drivers/tty/serial/8250/8250_core.c
+@@ -151,6 +151,8 @@ static irqreturn_t serial8250_interrupt(int irq, void *dev_id)
+  */
+ static void serial_do_unlink(struct irq_info *i, struct uart_8250_port *up)
+ {
++	lockdep_assert_held(&hash_mutex);
++
+ 	spin_lock_irq(&i->lock);
+ 
+ 	if (!list_empty(i->head)) {
+@@ -193,7 +195,6 @@ static int serial_link_irq_chain(struct uart_8250_port *up)
+ 		i->irq = up->port.irq;
+ 		hlist_add_head(&i->node, h);
+ 	}
+-	mutex_unlock(&hash_mutex);
+ 
+ 	spin_lock_irq(&i->lock);
+ 
+@@ -212,6 +213,7 @@ static int serial_link_irq_chain(struct uart_8250_port *up)
+ 			serial_do_unlink(i, up);
+ 	}
+ 
++	mutex_unlock(&hash_mutex);
+ 	return ret;
+ }
+ 

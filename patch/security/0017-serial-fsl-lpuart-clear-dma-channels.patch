@@ -1,0 +1,21 @@
+diff --git a/drivers/tty/serial/fsl_lpuart.c b/drivers/tty/serial/fsl_lpuart.c
+index b1e7190ae..3ee4d40e7 100644
+--- a/drivers/tty/serial/fsl_lpuart.c
++++ b/drivers/tty/serial/fsl_lpuart.c
+@@ -1800,10 +1800,14 @@ static void lpuart_dma_shutdown(struct lpuart_port *sport)
+ 		}
+ 	}
+ 
+-	if (sport->dma_tx_chan)
++	if (sport->dma_tx_chan) {
+ 		dma_release_channel(sport->dma_tx_chan);
+-	if (sport->dma_rx_chan)
++		sport->dma_tx_chan = NULL;
++	}
++	if (sport->dma_rx_chan) {
+ 		dma_release_channel(sport->dma_rx_chan);
++		sport->dma_rx_chan = NULL;
++	}
+ }
+ 
+ static void lpuart_shutdown(struct uart_port *port)

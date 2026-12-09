@@ -48,17 +48,22 @@ struct error_descr {
 };
 
 static void decode_register(char *str, size_t size,
-			   const struct error_descr *descr,
-			   const uint64_t reg)
+			    const struct error_descr *descr,
+			    const uint64_t reg)
 {
-	int ret = 0;
+	int ret;
+
+	if (!size)
+		return;
+
+	*str = '\0';
 
 	while (descr->type && descr->mask && descr->descr) {
 		if (reg & descr->mask) {
-			ret = snprintf(str, size, "\n\t%s, %s",
-				       descr->type == ERR_CORRECTED ?
-					 "Corrected" : "Uncorrected",
-				       descr->descr);
+			ret = scnprintf(str, size, "\n\t%s, %s",
+					descr->type == ERR_CORRECTED ?
+					  "Corrected" : "Uncorrected",
+					descr->descr);
 			str += ret;
 			size -= ret;
 		}
@@ -731,10 +736,10 @@ static int thunderx_lmc_probe(struct pci_dev *pdev,
 		goto err_free;
 	}
 
-	ret = devm_request_threaded_irq(&pdev->dev, lmc->msix_ent.vector,
-					thunderx_lmc_err_isr,
-					thunderx_lmc_threaded_isr, 0,
-					"[EDAC] ThunderX LMC", mci);
+	ret = request_threaded_irq(lmc->msix_ent.vector,
+				   thunderx_lmc_err_isr,
+				   thunderx_lmc_threaded_isr, 0,
+				   "[EDAC] ThunderX LMC", mci);
 	if (ret) {
 		dev_err(&pdev->dev, "Cannot set ISR: %d\n", ret);
 		goto err_free;
@@ -761,7 +766,7 @@ static int thunderx_lmc_probe(struct pci_dev *pdev,
 	if (!l2c_ioaddr) {
 		dev_err(&pdev->dev, "Cannot map L2C_CTL\n");
 		ret = -ENOMEM;
-		goto err_free;
+		goto err_free_irq;
 	}
 
 	lmc->l2c_alias = !(readq(l2c_ioaddr) & L2C_CTL_DISIDXALIAS);
@@ -771,7 +776,7 @@ static int thunderx_lmc_probe(struct pci_dev *pdev,
 	ret = edac_mc_add_mc(mci);
 	if (ret) {
 		dev_err(&pdev->dev, "Cannot add the MC: %d\n", ret);
-		goto err_free;
+		goto err_free_irq;
 	}
 
 	lmc_int = readq(lmc->regs + LMC_INT);
@@ -793,6 +798,8 @@ static int thunderx_lmc_probe(struct pci_dev *pdev,
 
 	return 0;
 
+err_free_irq:
+	free_irq(lmc->msix_ent.vector, mci);
 err_free:
 	pci_set_drvdata(pdev, NULL);
 	edac_mc_free(mci);
@@ -806,6 +813,7 @@ static void thunderx_lmc_remove(struct pci_dev *pdev)
 	struct thunderx_lmc *lmc = mci->pvt_info;
 
 	writeq(LMC_INT_ENA_ALL, lmc->regs + LMC_INT_ENA_W1C);
+	free_irq(lmc->msix_ent.vector, mci);
 
 	edac_mc_del_mc(&pdev->dev);
 	edac_mc_free(mci);
@@ -1399,18 +1407,17 @@ static int thunderx_ocx_probe(struct pci_dev *pdev,
 	}
 
 	for (i = 0; i < OCX_INTS; i++) {
-		ret = devm_request_threaded_irq(&pdev->dev,
-						ocx->msix_ent[i].vector,
-						(i == 3) ?
-						 thunderx_ocx_com_isr :
-						 thunderx_ocx_lnk_isr,
-						(i == 3) ?
-						 thunderx_ocx_com_threaded_isr :
-						 thunderx_ocx_lnk_threaded_isr,
-						0, "[EDAC] ThunderX OCX",
-						&ocx->msix_ent[i]);
+		ret = request_threaded_irq(ocx->msix_ent[i].vector,
+					   (i == 3) ?
+					    thunderx_ocx_com_isr :
+					    thunderx_ocx_lnk_isr,
+					   (i == 3) ?
+					    thunderx_ocx_com_threaded_isr :
+					    thunderx_ocx_lnk_threaded_isr,
+					   0, "[EDAC] ThunderX OCX",
+					   &ocx->msix_ent[i]);
 		if (ret)
-			goto err_free;
+			goto err_free_irqs;
 	}
 
 	edac_dev->dev = &pdev->dev;
@@ -1421,7 +1428,7 @@ static int thunderx_ocx_probe(struct pci_dev *pdev,
 	ret = edac_device_add_device(edac_dev);
 	if (ret) {
 		dev_err(&pdev->dev, "Cannot add EDAC device: %d\n", ret);
-		goto err_free;
+		goto err_free_irqs;
 	}
 
 	if (IS_ENABLED(CONFIG_EDAC_DEBUG)) {
@@ -1464,6 +1471,9 @@ static int thunderx_ocx_probe(struct pci_dev *pdev,
 	writeq(OCX_COM_INT_ENA_ALL, ocx->regs + OCX_COM_INT_ENA_W1S);
 
 	return 0;
+err_free_irqs:
+	while (i--)
+		free_irq(ocx->msix_ent[i].vector, &ocx->msix_ent[i]);
 err_free:
 	edac_device_free_ctl_info(edac_dev);
 
@@ -1482,6 +1492,9 @@ static void thunderx_ocx_remove(struct pci_dev *pdev)
 		writeq(OCX_COM_LINKX_INT_ENA_ALL,
 		       ocx->regs + OCX_COM_LINKX_INT_ENA_W1C(i));
 	}
+
+	for (i = 0; i < OCX_INTS; i++)
+		free_irq(ocx->msix_ent[i].vector, &ocx->msix_ent[i]);
 
 	edac_debugfs_remove_recursive(ocx->debugfs);
 
@@ -2035,11 +2048,11 @@ static int thunderx_l2c_probe(struct pci_dev *pdev,
 		goto err_free;
 	}
 
-	ret = devm_request_threaded_irq(&pdev->dev, l2c->msix_ent.vector,
-					thunderx_l2c_isr,
-					thunderx_l2c_threaded_isr,
-					0, "[EDAC] ThunderX L2C",
-					&l2c->msix_ent);
+	ret = request_threaded_irq(l2c->msix_ent.vector,
+				   thunderx_l2c_isr,
+				   thunderx_l2c_threaded_isr,
+				   0, "[EDAC] ThunderX L2C",
+				   &l2c->msix_ent);
 	if (ret)
 		goto err_free;
 
@@ -2051,7 +2064,7 @@ static int thunderx_l2c_probe(struct pci_dev *pdev,
 	ret = edac_device_add_device(edac_dev);
 	if (ret) {
 		dev_err(&pdev->dev, "Cannot add EDAC device: %d\n", ret);
-		goto err_free;
+		goto err_free_irq;
 	}
 
 	if (IS_ENABLED(CONFIG_EDAC_DEBUG)) {
@@ -2072,6 +2085,8 @@ static int thunderx_l2c_probe(struct pci_dev *pdev,
 
 	return 0;
 
+err_free_irq:
+	free_irq(l2c->msix_ent.vector, &l2c->msix_ent);
 err_free:
 	edac_device_free_ctl_info(edac_dev);
 
@@ -2094,6 +2109,8 @@ static void thunderx_l2c_remove(struct pci_dev *pdev)
 		writeq(L2C_MCI_INT_ENA_ALL, l2c->regs + L2C_MCI_INT_ENA_W1C);
 		break;
 	}
+
+	free_irq(l2c->msix_ent.vector, &l2c->msix_ent);
 
 	edac_debugfs_remove_recursive(l2c->debugfs);
 

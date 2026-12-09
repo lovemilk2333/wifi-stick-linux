@@ -1,0 +1,13 @@
+diff --git a/drivers/mtd/nand/raw/sh_flctl.c b/drivers/mtd/nand/raw/sh_flctl.c
+index 13df4bdf7..41602dfb4 100644
+--- a/drivers/mtd/nand/raw/sh_flctl.c
++++ b/drivers/mtd/nand/raw/sh_flctl.c
+@@ -401,6 +401,8 @@ static int flctl_dma_fifo0_transfer(struct sh_flctl *flctl, unsigned long *buf,
+ 			tr_dir, DMA_PREP_INTERRUPT | DMA_CTRL_ACK);
+ 
+ 	if (desc) {
++		reinit_completion(&flctl->dma_complete);
++
+ 		reg = readl(FLINTDMACR(flctl));
+ 		reg |= DREQ0EN;
+ 		writel(reg, FLINTDMACR(flctl));

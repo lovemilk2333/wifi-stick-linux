@@ -212,13 +212,16 @@ static int bcm_set_baudrate(struct hci_uart *hu, unsigned int speed)
 }
 
 /* bcm_device_exists should be protected by bcm_device_lock */
-static bool bcm_device_exists(struct bcm_device *device)
+static bool bcm_device_exists(struct hci_uart *hu, struct bcm_device *device)
 {
 	struct list_head *p;
 
+	if (!device)
+		return false;
+
 #ifdef CONFIG_PM
 	/* Devices using serdev always exist */
-	if (device && device->hu && device->hu->serdev)
+	if (hu && hu->serdev)
 		return true;
 #endif
 
@@ -318,13 +321,14 @@ static irqreturn_t bcm_host_wake(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
-static int bcm_request_irq(struct bcm_data *bcm)
+static int bcm_request_irq(struct hci_uart *hu)
 {
+	struct bcm_data *bcm = hu->priv;
 	struct bcm_device *bdev = bcm->dev;
 	int err;
 
 	mutex_lock(&bcm_device_lock);
-	if (!bcm_device_exists(bdev)) {
+	if (!bcm_device_exists(hu, bdev)) {
 		err = -ENODEV;
 		goto unlock;
 	}
@@ -397,7 +401,7 @@ static int bcm_setup_sleep(struct hci_uart *hu)
 	return 0;
 }
 #else
-static inline int bcm_request_irq(struct bcm_data *bcm) { return 0; }
+static inline int bcm_request_irq(struct hci_uart *hu) { return 0; }
 static inline int bcm_setup_sleep(struct hci_uart *hu) { return 0; }
 #endif
 
@@ -518,7 +522,7 @@ static int bcm_close(struct hci_uart *hu)
 
 	if (hu->serdev) {
 		bdev = serdev_device_get_drvdata(hu->serdev);
-	} else if (bcm_device_exists(bcm->dev)) {
+	} else if (bcm_device_exists(hu, bcm->dev)) {
 		bdev = bcm->dev;
 #ifdef CONFIG_PM
 		bdev->hu = NULL;
@@ -625,7 +629,7 @@ static int bcm_setup(struct hci_uart *hu)
 	 */
 	set_bit(HCI_QUIRK_USE_BDADDR_PROPERTY, &hu->hdev->quirks);
 
-	if (!bcm_request_irq(bcm))
+	if (!bcm_request_irq(hu))
 		err = bcm_setup_sleep(hu);
 
 	return err;
@@ -687,7 +691,7 @@ static int bcm_recv(struct hci_uart *hu, const void *data, int count)
 	} else if (!bcm->rx_skb) {
 		/* Delay auto-suspend when receiving completed packet */
 		mutex_lock(&bcm_device_lock);
-		if (bcm->dev && bcm_device_exists(bcm->dev)) {
+		if (bcm_device_exists(hu, bcm->dev)) {
 			pm_runtime_get(bcm->dev->dev);
 			pm_runtime_mark_last_busy(bcm->dev->dev);
 			pm_runtime_put_autosuspend(bcm->dev->dev);
@@ -719,7 +723,7 @@ static struct sk_buff *bcm_dequeue(struct hci_uart *hu)
 
 	mutex_lock(&bcm_device_lock);
 
-	if (bcm_device_exists(bcm->dev)) {
+	if (bcm_device_exists(hu, bcm->dev)) {
 		bdev = bcm->dev;
 		pm_runtime_get_sync(bdev->dev);
 		/* Shall be resumed here */

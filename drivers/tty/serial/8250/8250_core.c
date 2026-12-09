@@ -151,6 +151,8 @@ static irqreturn_t serial8250_interrupt(int irq, void *dev_id)
  */
 static void serial_do_unlink(struct irq_info *i, struct uart_8250_port *up)
 {
+	lockdep_assert_held(&hash_mutex);
+
 	spin_lock_irq(&i->lock);
 
 	if (!list_empty(i->head)) {
@@ -193,7 +195,6 @@ static int serial_link_irq_chain(struct uart_8250_port *up)
 		i->irq = up->port.irq;
 		hlist_add_head(&i->node, h);
 	}
-	mutex_unlock(&hash_mutex);
 
 	spin_lock_irq(&i->lock);
 
@@ -212,6 +213,7 @@ static int serial_link_irq_chain(struct uart_8250_port *up)
 			serial_do_unlink(i, up);
 	}
 
+	mutex_unlock(&hash_mutex);
 	return ret;
 }
 
@@ -1029,7 +1031,8 @@ int serial8250_register_8250_port(const struct uart_8250_port *up)
 		 * Only call mctrl_gpio_init(), if the device has no ACPI
 		 * companion device
 		 */
-		if (!has_acpi_companion(uart->port.dev)) {
+		uart->gpios = NULL;
+		if (uart->port.dev && !has_acpi_companion(uart->port.dev)) {
 			gpios = mctrl_gpio_init(&uart->port, 0);
 			if (IS_ERR(gpios)) {
 				ret = PTR_ERR(gpios);
@@ -1113,6 +1116,7 @@ int serial8250_register_8250_port(const struct uart_8250_port *up)
 
 err:
 	uart->port.dev = NULL;
+	uart->gpios = NULL;
 	mutex_unlock(&serial_mutex);
 	return ret;
 }
@@ -1140,6 +1144,7 @@ void serial8250_unregister_port(int line)
 	}
 
 	uart_remove_one_port(&serial8250_reg, &uart->port);
+	uart->gpios = NULL;
 	if (serial8250_isa_devs) {
 		uart->port.flags &= ~UPF_BOOT_AUTOCONF;
 		uart->port.type = PORT_UNKNOWN;

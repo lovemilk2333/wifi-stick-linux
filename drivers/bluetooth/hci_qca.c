@@ -696,6 +696,8 @@ static int qca_close(struct hci_uart *hu)
 	skb_queue_purge(&qca->tx_wait_q);
 	skb_queue_purge(&qca->txq);
 	skb_queue_purge(&qca->rx_memdump_q);
+	cancel_work_sync(&qca->ctrl_memdump_evt);
+	cancel_delayed_work_sync(&qca->ctrl_memdump_timeout);
 	destroy_workqueue(qca->workqueue);
 	del_timer_sync(&qca->tx_idle_timer);
 	del_timer_sync(&qca->wake_retrans_timer);

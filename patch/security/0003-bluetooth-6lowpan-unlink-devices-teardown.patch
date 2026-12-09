@@ -1,0 +1,73 @@
+diff --git a/net/bluetooth/6lowpan.c b/net/bluetooth/6lowpan.c
+index aa739563d..c8dc7138a 100644
+--- a/net/bluetooth/6lowpan.c
++++ b/net/bluetooth/6lowpan.c
+@@ -69,6 +69,7 @@ struct lowpan_btle_dev {
+ 	struct net_device *netdev;
+ 	struct list_head peers;
+ 	atomic_t peer_count; /* number of items in peers list */
++	bool closing;
+ 
+ 	struct work_struct delete_netdev;
+ 	struct delayed_work notify_peers;
+@@ -789,6 +790,9 @@ static void chan_close_cb(struct l2cap_chan *chan)
+ 	spin_lock(&devices_lock);
+ 
+ 	list_for_each_entry_rcu(entry, &bt_6lowpan_devices, list) {
++		if (entry->closing)
++			continue;
++
+ 		dev = lowpan_btle_dev(entry->netdev);
+ 		peer = __peer_lookup_chan(dev, chan);
+ 		if (peer) {
+@@ -1186,37 +1190,27 @@ static const struct file_operations lowpan_control_fops = {
+ 
+ static void disconnect_devices(void)
+ {
+-	struct lowpan_btle_dev *entry, *tmp, *new_dev;
+-	struct list_head devices;
+-
+-	INIT_LIST_HEAD(&devices);
+-
+-	/* We make a separate list of devices because the unregister_netdev()
+-	 * will call device_event() which will also want to modify the same
+-	 * devices list.
+-	 */
++	struct lowpan_btle_dev *entry;
+ 
+-	rcu_read_lock();
++	for (;;) {
++		spin_lock(&devices_lock);
++		entry = list_first_entry_or_null(&bt_6lowpan_devices,
++						 struct lowpan_btle_dev, list);
++		if (entry) {
++			entry->closing = true;
++			list_del_rcu(&entry->list);
++		}
++		spin_unlock(&devices_lock);
+ 
+-	list_for_each_entry_rcu(entry, &bt_6lowpan_devices, list) {
+-		new_dev = kmalloc(sizeof(*new_dev), GFP_ATOMIC);
+-		if (!new_dev)
++		if (!entry)
+ 			break;
+ 
+-		new_dev->netdev = entry->netdev;
+-		INIT_LIST_HEAD(&new_dev->list);
+-
+-		list_add_rcu(&new_dev->list, &devices);
+-	}
+-
+-	rcu_read_unlock();
+-
+-	list_for_each_entry_safe(entry, tmp, &devices, list) {
++		synchronize_rcu();
++		cancel_delayed_work_sync(&entry->notify_peers);
+ 		ifdown(entry->netdev);
+ 		BT_DBG("Unregistering netdev %s %p",
+ 		       entry->netdev->name, entry->netdev);
+ 		lowpan_unregister_netdev(entry->netdev);
+-		kfree(entry);
+ 	}
+ }
+ 

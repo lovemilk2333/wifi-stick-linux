@@ -688,8 +688,10 @@ static void altr_create_edacdev_dbgfs(struct edac_device_ctl_info *edac_dci,
 
 	if (!edac_debugfs_create_file("altr_trigger", S_IWUSR,
 				      drvdata->debugfs_dir, edac_dci,
-				      priv->inject_fops))
+				      priv->inject_fops)) {
 		debugfs_remove_recursive(drvdata->debugfs_dir);
+		drvdata->debugfs_dir = NULL;
+	}
 }
 
 static const struct of_device_id altr_edac_device_of_match[] = {
@@ -1462,6 +1464,17 @@ static const struct edac_device_prv_data a10_qspiecc_data = {
 
 #ifdef CONFIG_EDAC_ALTERA_SDMMC
 
+static void altr_portb_release(void *data)
+{
+	struct edac_device_ctl_info *dci = data;
+	struct altr_edac_device_dev *altdev = dci->pvt_info;
+
+	list_del_init(&altdev->next);
+	edac_debugfs_remove_recursive(altdev->debugfs_dir);
+	edac_device_del_device(dci->dev);
+	edac_device_free_ctl_info(dci);
+}
+
 static const struct edac_device_prv_data a10_sdmmceccb_data;
 static int altr_portb_setup(struct altr_edac_device_dev *device)
 {
@@ -1496,16 +1509,26 @@ static int altr_portb_setup(struct altr_edac_device_dev *device)
 	/* Initialize the PortB EDAC device structure from PortA structure */
 	altdev = dci->pvt_info;
 	*altdev = *device;
+	INIT_LIST_HEAD(&altdev->next);
+	altdev->debugfs_dir = NULL;
+	dci->dev = &altdev->ddev;
 
-	if (!devres_open_group(&altdev->ddev, altr_portb_setup, GFP_KERNEL))
+	if (!devres_open_group(device->edac->dev, altr_portb_setup, GFP_KERNEL)) {
+		edac_device_free_ctl_info(dci);
 		return -ENOMEM;
+	}
+
+	rc = devm_add_action_or_reset(device->edac->dev, altr_portb_release, dci);
+	if (rc) {
+		devres_release_group(device->edac->dev, altr_portb_setup);
+		return rc;
+	}
 
 	/* Update PortB specific values */
 	altdev->edac_dev_name = ecc_name;
 	altdev->edac_idx = edac_idx;
 	altdev->edac_dev = dci;
 	altdev->data = prv;
-	dci->dev = &altdev->ddev;
 	dci->ctl_name = "Altera ECC Manager";
 	dci->mod_name = ecc_name;
 	dci->dev_name = ecc_name;
@@ -1526,7 +1549,7 @@ static int altr_portb_setup(struct altr_edac_device_dev *device)
 		rc = -ENODEV;
 		goto err_release_group_1;
 	}
-	rc = devm_request_irq(&altdev->ddev, altdev->sb_irq,
+	rc = devm_request_irq(device->edac->dev, altdev->sb_irq,
 			      prv->ecc_irq_handler,
 			      IRQF_ONESHOT | IRQF_TRIGGER_HIGH,
 			      ecc_name, altdev);
@@ -1550,7 +1573,7 @@ static int altr_portb_setup(struct altr_edac_device_dev *device)
 		rc = -ENODEV;
 		goto err_release_group_1;
 	}
-	rc = devm_request_irq(&altdev->ddev, altdev->db_irq,
+	rc = devm_request_irq(device->edac->dev, altdev->db_irq,
 			      prv->ecc_irq_handler,
 			      IRQF_ONESHOT | IRQF_TRIGGER_HIGH,
 			      ecc_name, altdev);
@@ -1571,13 +1594,16 @@ static int altr_portb_setup(struct altr_edac_device_dev *device)
 
 	list_add(&altdev->next, &altdev->edac->a10_ecc_devices);
 
-	devres_remove_group(&altdev->ddev, altr_portb_setup);
+	devres_remove_group(device->edac->dev, altr_portb_setup);
 
 	return 0;
 
 err_release_group_1:
-	edac_device_free_ctl_info(dci);
-	devres_release_group(&altdev->ddev, altr_portb_setup);
+	/*
+	 * Release the devres group so the managed IRQs are unregistered
+	 * in LIFO order before altr_portb_release() frees dci.
+	 */
+	devres_release_group(device->edac->dev, altr_portb_setup);
 	edac_printk(KERN_ERR, EDAC_DEVICE,
 		    "%s:Error setting up EDAC device: %d\n", ecc_name, rc);
 	return rc;

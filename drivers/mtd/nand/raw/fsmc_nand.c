@@ -511,13 +511,14 @@ static int dma_xfer(struct fsmc_nand_data *host, void *buffer, int len,
 		goto unmap_dma;
 	}
 
+	reinit_completion(&host->dma_access_complete);
+
 	dma_async_issue_pending(chan);
 
-	time_left =
-	wait_for_completion_timeout(&host->dma_access_complete,
-				    msecs_to_jiffies(3000));
+	time_left = wait_for_completion_timeout(&host->dma_access_complete,
+						msecs_to_jiffies(3000));
 	if (time_left == 0) {
-		dmaengine_terminate_all(chan);
+		dmaengine_terminate_sync(chan);
 		dev_err(host->dev, "wait_for_completion_timeout\n");
 		ret = -ETIMEDOUT;
 		goto unmap_dma;

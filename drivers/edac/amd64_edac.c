@@ -3840,8 +3840,10 @@ static int probe_one_instance(unsigned int nid)
 		} else
 			amd64_warn("Forcing ECC on!\n");
 
-		if (!enable_ecc_error_reporting(s, nid, F3))
+		if (!enable_ecc_error_reporting(s, nid, F3)) {
+			restore_ecc_error_reporting(s, nid, F3);
 			goto err_enable;
+		}
 	}
 
 	ret = init_one_instance(pvt);

@@ -51,6 +51,7 @@ struct edac_pci_ctl_info *edac_pci_alloc_ctl_info(unsigned int sz_pvt,
 
 	pci->pvt_info = pvt;
 	pci->op_state = OP_ALLOC;
+	edac_pci_init_kobj(pci);
 
 	snprintf(pci->name, strlen(edac_pci_name) + 1, "%s", edac_pci_name);
 

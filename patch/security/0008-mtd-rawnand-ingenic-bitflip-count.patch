@@ -1,0 +1,13 @@
+diff --git a/drivers/mtd/nand/raw/ingenic/jz4725b_bch.c b/drivers/mtd/nand/raw/ingenic/jz4725b_bch.c
+index adfd11f8c..7e02372f1 100644
+--- a/drivers/mtd/nand/raw/ingenic/jz4725b_bch.c
++++ b/drivers/mtd/nand/raw/ingenic/jz4725b_bch.c
+@@ -262,6 +262,8 @@ static int jz4725b_correct(struct ingenic_ecc *bch,
+ 		buf[(bit >> 3)] ^= BIT(bit & 0x7);
+ 	}
+ 
++	ret = errors;
++
+ out:
+ 	jz4725b_bch_disable(bch);
+ 	mutex_unlock(&bch->lock);

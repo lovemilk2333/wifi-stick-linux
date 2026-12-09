@@ -1,0 +1,62 @@
+diff --git a/drivers/tty/serial/arc_uart.c b/drivers/tty/serial/arc_uart.c
+index 596217d10..6e1fcb23b 100644
+--- a/drivers/tty/serial/arc_uart.c
++++ b/drivers/tty/serial/arc_uart.c
+@@ -495,7 +495,7 @@ static int arc_serial_console_setup(struct console *co, char *options)
+ 	 * init yet. If so, defer the console setup to after the port.
+ 	 */
+ 	port = &arc_uart_ports[co->index].port;
+-	if (!port->membase)
++	if (port->type == PORT_UNKNOWN || !port->membase)
+ 		return -ENODEV;
+ 
+ 	if (options)
+@@ -576,7 +576,8 @@ static int arc_serial_probe(struct platform_device *pdev)
+ 	struct device_node *np = pdev->dev.of_node;
+ 	struct arc_uart_port *uart;
+ 	struct uart_port *port;
+-	int dev_id;
++	void __iomem *membase;
++	int dev_id, ret;
+ 	u32 val;
+ 
+ 	/* no device tree device */
+@@ -607,10 +608,11 @@ static int arc_serial_probe(struct platform_device *pdev)
+ 	}
+ 	uart->baud = val;
+ 
+-	port->membase = of_iomap(np, 0);
+-	if (!port->membase)
++	membase = of_iomap(np, 0);
++	if (!membase)
+ 		/* No point of dev_err since UART itself is hosed here */
+ 		return -ENXIO;
++	port->membase = membase;
+ 
+ 	port->irq = irq_of_parse_and_map(np, 0);
+ 
+@@ -629,12 +631,22 @@ static int arc_serial_probe(struct platform_device *pdev)
+ 	 */
+ 	port->ignore_status_mask = 0;
+ 
+-	return uart_add_one_port(&arc_uart_driver, &arc_uart_ports[dev_id].port);
++	platform_set_drvdata(pdev, port);
++
++	ret = uart_add_one_port(&arc_uart_driver, port);
++	if (ret)
++		port->membase = NULL;
++
++	return ret;
+ }
+ 
+ static int arc_serial_remove(struct platform_device *pdev)
+ {
+-	/* This will never be called */
++	struct uart_port *port = platform_get_drvdata(pdev);
++
++	uart_remove_one_port(&arc_uart_driver, port);
++	port->membase = NULL;
++
+ 	return 0;
+ }
+ 

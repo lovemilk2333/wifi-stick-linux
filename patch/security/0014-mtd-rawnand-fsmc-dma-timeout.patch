@@ -1,0 +1,23 @@
+diff --git a/drivers/mtd/nand/raw/fsmc_nand.c b/drivers/mtd/nand/raw/fsmc_nand.c
+index a3e66155a..5e0c918f8 100644
+--- a/drivers/mtd/nand/raw/fsmc_nand.c
++++ b/drivers/mtd/nand/raw/fsmc_nand.c
+@@ -511,13 +511,14 @@ static int dma_xfer(struct fsmc_nand_data *host, void *buffer, int len,
+ 		goto unmap_dma;
+ 	}
+ 
++	reinit_completion(&host->dma_access_complete);
++
+ 	dma_async_issue_pending(chan);
+ 
+-	time_left =
+-	wait_for_completion_timeout(&host->dma_access_complete,
+-				    msecs_to_jiffies(3000));
++	time_left = wait_for_completion_timeout(&host->dma_access_complete,
++						msecs_to_jiffies(3000));
+ 	if (time_left == 0) {
+-		dmaengine_terminate_all(chan);
++		dmaengine_terminate_sync(chan);
+ 		dev_err(host->dev, "wait_for_completion_timeout\n");
+ 		ret = -ETIMEDOUT;
+ 		goto unmap_dma;
