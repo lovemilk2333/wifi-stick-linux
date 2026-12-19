@@ -445,3 +445,4 @@ fixed_in	cve	commit	status	subject
 5.15.226	CVE-2026-139281	150100520016209a46a0419edc41d1c94ebc7f66	APPLIED	netfilter: nf_conntrack: avoid truncating IPv6 nexthdr offset
 N/A	CVE-2026-143522	b10c986f1769287270de248548476f6dc2275d59	MANUAL	net: prevent receive header offset overflow during decapsulation
 N/A	CVE-2026-143204	7ec192d753a5f0dbe36f4f16b3dbcccef49db3fc	MANUAL	tcp: Do not allow buggy transitions between ehash and lhash2
+N/A	CVE-2026-145930	80a141905909ae1f46938180e7fb8c7291363c9a	MANUAL	tls: set the copy cursor before cloning plaintext
