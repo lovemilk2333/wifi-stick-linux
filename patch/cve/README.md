@@ -12,12 +12,12 @@
 
 - 5.15.y 中修复的 LPE CVE 候选：1845 个（含非核心子系统）；
 - 核心/可触达候选：第一批 94 个，第二批 452 个；
-- 已合入：447 个
+- 已合入：448 个
   - 第一批 50 个（48 个稳定补丁直接应用，2 个手工应用）；
   - 第二批 338 个（316 个直接应用，8 个适配 5.15.0 API，14 个手工移植）；
   - 第三批 29 个（25 个借助上下文模糊匹配应用，3 个适配 5.15.0 API，1 个手工移植）；另有 1 个确认 5.15.0 本已修复。
   - 第四批 26 个（17 个手工移植，9 个借助上下文模糊匹配应用）；另有 1 个确认 5.15.0 本已修复。
-  - 后续补充 4 个（CVE-2026-139281 稳定补丁直接应用；CVE-2026-143522、CVE-2026-143204 由 6.1.194 回移；CVE-2026-145930 直接回移主线修复）。
+  - 后续补充 5 个（CVE-2026-139281 稳定补丁直接应用；CVE-2026-143522、CVE-2026-143204 由 6.1.194 回移；CVE-2026-145930、CVE-2026-157840 直接回移主线修复）。
 - 尚未合入：58 个（见 `CONFLICTS.tsv`，多为依赖前置重构或目标功能在本内核配置中未启用；其中 2 个经核实在 5.15.0 中不受影响）。
 
 补丁来源：`https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git`（`linux-5.15.y`）。
@@ -62,7 +62,7 @@
 
 在第三批基础上继续移植剩余可安全落地的冲突项，重点覆盖 ext4/f2fs、mm（swap/khugepaged/hugetlb）、BPF、netfilter、packet socket 与 procfs。详见 `MANIFEST.tsv` 中 `status=MANUAL` / `APPLIED_FUZZ` 的第四批记录。
 
-### 后续补充（4 个）
+### 后续补充（5 个）
 
 | CVE | 修复版本 | 稳定分支提交 | 说明 |
 | --- | --- | --- | --- |
@@ -70,6 +70,7 @@
 | CVE-2026-143522 | 6.1.194（回移） | `b10c986f` | net: prevent receive header offset overflow during decapsulation（5.15.y 已 EOL 无官方修复；回移 `__netif_receive_skb_core()` 与 IPv4/IPv6 重提交路径的 32 KiB 接收 headroom 限制，5.15 无 drop reason 基础设施，改用现有 `kfree_skb()`/丢弃路径） |
 | CVE-2026-143204 | 6.1.194（回移） | `7ec192d7` | tcp: Do not allow buggy transitions between ehash and lhash2（5.15.y 已 EOL 无官方修复；回移 `unhashed_state` 状态记录及 `__inet_hash()`/`inet_unhash()`/`__inet_hash_connect()` 校验，禁止 listen()+shutdown()+connect() 与 connect()+connect(AF_UNSPEC)+listen() 在 ehash/lhash2 间非法迁移，修复 Use-After-Rebirth 本地提权/UAF） |
 | CVE-2026-145930 | 7.4-rc6（回移） | `80a14190` | tls: set the copy cursor before cloning plaintext（Dirty Wrap；5.15.y 已 EOL 无官方修复，直接回移主线修复；在 `tls_clone_plaintext_msg()` 克隆前重置 `msg_plaintext` 的 `sg.curr`/`sg.copybreak` 到记录末尾，避免 splice 混合 send 时游标回绕写入只读文件的 page cache，修复本地提权） |
+| CVE-2026-157840 | 7.4（回移） | `10d1066a` | ipv4: ignore ICMP errors for IPv6 sockets that never send IPv4（ConfusedTCP；5.15.y 已 EOL 无官方修复，直接回移主线修复；`tcp_v4_err()`/`__udp4_lib_err()` 忽略不发送 IPv4 的 IPv6 socket 收到的 ICMPv4 错误，`ipv4_sk_update_pmtu()` 跳过他族缓存路由，MPTCP 以 `WRITE_ONCE()` 更新 `icsk_af_ops`，防止伪造 ICMPv4 触发远端越界读/内核崩溃） |
 
 ### 不适用（NOT_AFFECTED）
 
